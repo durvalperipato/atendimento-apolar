@@ -5,6 +5,7 @@ service cloud.firestore {
     // Allowlist de e-mails Google autorizados no MVP (substituir pelos 2 e-mails reais).
     function isAllowedUser() {
       return request.auth != null
+        && request.auth.token.email_verified == true
         && request.auth.token.email in [
           'EMAIL_1@gmail.com',
           'EMAIL_2@gmail.com'
@@ -26,6 +27,8 @@ service cloud.firestore {
 
       allow update: if isAllowedUser()
         && resource.data.status == 'pendente'
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
         && (
           request.resource.data.status in ['aprovada', 'reprovada']
           || (
