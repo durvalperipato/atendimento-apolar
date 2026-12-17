@@ -2,8 +2,8 @@
 ///
 /// Deve permanecer sincronizada com `isAllowedUser()` em `firestore.rules`.
 const List<String> kAllowedEmails = <String>[
-  'EMAIL_1@gmail.com',
-  'EMAIL_2@gmail.com',
+  'anacsf54@gmail.com',
+  'durvalperipatoneto@gmail.com',
 ];
 
 /// Verifica se o [email] informado pertence à allowlist do MVP.

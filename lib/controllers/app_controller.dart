@@ -358,12 +358,16 @@ class AppController extends NanoController<AppViewState> {
   }
 
   Future<void> _cancelFirestoreSubscriptions() async {
-    await _manualSubscription?.cancel();
+    final manualSub = _manualSubscription;
+    final secretsSub = _secretsSubscription;
+    final suggestionsSub = _suggestionsSubscription;
     _manualSubscription = null;
-    await _secretsSubscription?.cancel();
     _secretsSubscription = null;
-    await _suggestionsSubscription?.cancel();
     _suggestionsSubscription = null;
+
+    await manualSub?.cancel();
+    await secretsSub?.cancel();
+    await suggestionsSub?.cancel();
   }
 
   @override

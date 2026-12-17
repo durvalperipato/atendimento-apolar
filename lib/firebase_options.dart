@@ -22,11 +22,13 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_FIREBASE_API_KEY',
-    appId: 'REPLACE_WITH_FIREBASE_APP_ID',
-    messagingSenderId: 'REPLACE_WITH_MESSAGING_SENDER_ID',
-    projectId: 'REPLACE_WITH_PROJECT_ID',
-    authDomain: 'REPLACE_WITH_PROJECT_ID.firebaseapp.com',
-    storageBucket: 'REPLACE_WITH_PROJECT_ID.firebasestorage.app',
+    apiKey: 'AIzaSyCXOW7YYMI_tjl6XQTk2K3uM1k1j78Y1Eg',
+    appId: '1:547486762290:web:2f1c2043b495f65ada832b',
+    messagingSenderId: '547486762290',
+    projectId: 'apolar-atendimento',
+    authDomain: 'apolar-atendimento.firebaseapp.com',
+    storageBucket: 'apolar-atendimento.firebasestorage.app',
+    measurementId: 'G-5S4LZPBWRH',
   );
+
 }
