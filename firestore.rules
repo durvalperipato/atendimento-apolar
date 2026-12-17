@@ -1,0 +1,43 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allowlist de e-mails Google autorizados no MVP (substituir pelos 2 e-mails reais).
+    function isAllowedUser() {
+      return request.auth != null
+        && request.auth.token.email in [
+          'EMAIL_1@gmail.com',
+          'EMAIL_2@gmail.com'
+        ];
+    }
+
+    // config/secrets, config/manual_atual e config/manual_backups/versoes/{versao}
+    match /config/{document=**} {
+      allow read, write: if isAllowedUser();
+    }
+
+    // Fila de sugestões e histórico imutável após aprovação/reprovação
+    match /sugestoes/{sugestaoId} {
+      allow read: if isAllowedUser();
+
+      allow create: if isAllowedUser()
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.createdBy == request.auth.token.email;
+
+      allow update: if isAllowedUser()
+        && resource.data.status == 'pendente'
+        && (
+          request.resource.data.status in ['aprovada', 'reprovada']
+          || (
+            request.resource.data.status == 'pendente'
+            && resource.data.createdBy == request.auth.token.email
+          )
+        );
+
+      allow delete: if isAllowedUser()
+        && resource.data.status == 'pendente'
+        && resource.data.createdBy == request.auth.token.email;
+    }
+  }
+}
+
