@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../constants/app_config.dart';
 import '../controllers/app_controller.dart';
 import '../controllers/chat_controller.dart';
 import '../services/firestore_service.dart';
@@ -88,31 +89,55 @@ class _HomeShellState extends State<HomeShell> {
                 ),
                 const SizedBox(width: 8),
                 Tooltip(
-                  message: appState.hasManual
-                      ? 'Versão ativa do manual oficial em tempo real'
-                      : 'Nenhum manual oficial publicado',
+                  message:
+                      'Versão do app: v$kAppVersion • Manual oficial: ${appState.manualVersionLabel}',
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: appState.hasManual
-                          ? colorScheme.secondaryContainer
-                          : AppTheme.warningAmber.withValues(alpha: 0.18),
+                      color: colorScheme.secondaryContainer,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      appState.manualVersionLabel,
+                      'v$kAppVersion',
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: appState.hasManual
-                            ? colorScheme.onSecondaryContainer
-                            : AppTheme.warningAmber,
+                        color: colorScheme.onSecondaryContainer,
                       ),
                     ),
                   ),
                 ),
+                if (!isCompact) ...[
+                  const SizedBox(width: 6),
+                  Tooltip(
+                    message: appState.hasManual
+                        ? 'Versão ativa do manual oficial em tempo real'
+                        : 'Nenhum manual oficial publicado',
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: appState.hasManual
+                            ? colorScheme.surfaceContainerHighest
+                            : AppTheme.warningAmber.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Manual ${appState.manualVersionLabel}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: appState.hasManual
+                              ? colorScheme.onSurfaceVariant
+                              : AppTheme.warningAmber,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 if (!isCompact) ...[
                   const SizedBox(width: 24),
                   _HeaderTabButton(

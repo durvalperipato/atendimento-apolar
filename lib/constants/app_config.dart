@@ -1,3 +1,6 @@
+/// Versão atual do aplicativo Flutter Web (incrementada a cada deploy).
+const String kAppVersion = '0.0.1';
+
 /// Allowlist de e-mails Google autorizados a acessar o MVP.
 ///
 /// Deve permanecer sincronizada com `isAllowedUser()` em `firestore.rules`.
