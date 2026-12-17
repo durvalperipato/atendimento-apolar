@@ -158,9 +158,11 @@ class _SuggestImprovementDialogState extends State<SuggestImprovementDialog> {
           Text(_isEditing ? 'Editar sugestão' : 'Sugerir melhoria no manual'),
         ],
       ),
-      content: SizedBox(
-        width: 560,
-        child: SingleChildScrollView(
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -238,6 +240,7 @@ class _SuggestImprovementDialogState extends State<SuggestImprovementDialog> {
               ],
             ],
           ),
+        ),
         ),
       ),
       actions: [

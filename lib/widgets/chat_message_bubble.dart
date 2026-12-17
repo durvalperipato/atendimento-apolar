@@ -49,6 +49,19 @@ class _UserMessageBubble extends StatelessWidget {
 
   final ChatMessage message;
 
+  Future<void> _copyUserText(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: message.text));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Mensagem copiada!'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -59,7 +72,7 @@ class _UserMessageBubble extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 10),
           decoration: BoxDecoration(
             color: colorScheme.primaryContainer,
             borderRadius: const BorderRadius.only(
@@ -69,12 +82,31 @@ class _UserMessageBubble extends StatelessWidget {
               bottomRight: Radius.circular(4),
             ),
           ),
-          child: SelectableText(
-            message.text,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onPrimaryContainer,
-              height: 1.45,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2, right: 4, bottom: 2),
+                  child: SelectableText(
+                    message.text,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onPrimaryContainer,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Copiar mensagem',
+                visualDensity: VisualDensity.compact,
+                iconSize: 16,
+                color: colorScheme.onPrimaryContainer.withValues(alpha: 0.75),
+                onPressed: () => _copyUserText(context),
+                icon: const Icon(Icons.copy_rounded),
+              ),
+            ],
           ),
         ),
       ),

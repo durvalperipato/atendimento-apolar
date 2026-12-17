@@ -156,9 +156,10 @@ class _ChatTabState extends State<ChatTab> {
                     )
                   : ListView.separated(
                       controller: _scrollController,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 20,
+                      padding: EdgeInsets.symmetric(
+                        horizontal:
+                            MediaQuery.sizeOf(context).width < 600 ? 12 : 20,
+                        vertical: 16,
                       ),
                       itemCount: chatState.messages.length +
                           (chatState.isSending ? 1 : 0),
@@ -537,9 +538,15 @@ class _ChatComposer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isCompact = MediaQuery.sizeOf(context).width < 520;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      padding: EdgeInsets.fromLTRB(
+        isCompact ? 12 : 20,
+        10,
+        isCompact ? 12 : 20,
+        isCompact ? 12 : 16,
+      ),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
         border: Border(
@@ -576,25 +583,45 @@ class _ChatComposer extends StatelessWidget {
                     minLines: 1,
                     maxLines: 5,
                     textInputAction: TextInputAction.newline,
-                    decoration: const InputDecoration(
-                      hintText:
-                          'Descreva a situação do cliente... (Enter envia, Shift+Enter quebra linha)',
+                    decoration: InputDecoration(
+                      hintText: isCompact
+                          ? 'Descreva a situação do cliente...'
+                          : 'Descreva a situação do cliente... (Enter envia, Shift+Enter quebra linha)',
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: isCompact ? 8 : 12),
               if (isSending)
-                OutlinedButton.icon(
-                  onPressed: onCancel,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppTheme.dangerRed,
-                    side: BorderSide(
-                      color: AppTheme.dangerRed.withValues(alpha: 0.6),
+                if (isCompact)
+                  IconButton.outlined(
+                    tooltip: 'Cancelar',
+                    onPressed: onCancel,
+                    style: IconButton.styleFrom(
+                      foregroundColor: AppTheme.dangerRed,
+                      side: BorderSide(
+                        color: AppTheme.dangerRed.withValues(alpha: 0.6),
+                      ),
                     ),
-                  ),
-                  icon: const Icon(Icons.stop_circle_outlined, size: 18),
-                  label: const Text('Cancelar'),
+                    icon: const Icon(Icons.stop_circle_outlined),
+                  )
+                else
+                  OutlinedButton.icon(
+                    onPressed: onCancel,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.dangerRed,
+                      side: BorderSide(
+                        color: AppTheme.dangerRed.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                    label: const Text('Cancelar'),
+                  )
+              else if (isCompact)
+                IconButton.filled(
+                  tooltip: 'Enviar',
+                  onPressed: onSend,
+                  icon: const Icon(Icons.send_rounded, size: 20),
                 )
               else
                 FilledButton.icon(

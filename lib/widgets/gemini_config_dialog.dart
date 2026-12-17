@@ -213,9 +213,11 @@ class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
           Text('Configurar Gemini API'),
         ],
       ),
-      content: SizedBox(
-        width: 540,
-        child: SingleChildScrollView(
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 540),
+        child: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -417,6 +419,7 @@ class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
               ],
             ],
           ),
+        ),
         ),
       ),
       actions: [

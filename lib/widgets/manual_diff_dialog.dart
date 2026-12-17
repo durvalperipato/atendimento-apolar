@@ -42,9 +42,11 @@ class ManualDiffDialog extends StatelessWidget {
           ),
         ],
       ),
-      content: SizedBox(
-        width: 820,
-        child: SingleChildScrollView(
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 820),
+        child: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -133,6 +135,7 @@ class ManualDiffDialog extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
       actions: [

@@ -47,11 +47,12 @@ class _HomeShellState extends State<HomeShell> {
         final canReview = appState.canAccessReviews;
         final activeIndex = canReview ? _selectedTabIndex : 0;
         final pendingCount = appState.pendingSuggestionsCount;
+        final isCompact = MediaQuery.sizeOf(context).width < 780;
 
         return Scaffold(
           appBar: AppBar(
-            toolbarHeight: 64,
-            titleSpacing: 20,
+            toolbarHeight: isCompact ? 56 : 64,
+            titleSpacing: isCompact ? 12 : 20,
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(1),
               child: Divider(
@@ -62,33 +63,37 @@ class _HomeShellState extends State<HomeShell> {
             title: Row(
               children: [
                 Container(
-                  width: 34,
-                  height: 34,
+                  width: isCompact ? 30 : 34,
+                  height: isCompact ? 30 : 34,
                   decoration: BoxDecoration(
                     color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(9),
                   ),
                   child: Icon(
                     Icons.support_agent_rounded,
-                    size: 20,
+                    size: isCompact ? 18 : 20,
                     color: colorScheme.onPrimaryContainer,
                   ),
                 ),
-                const SizedBox(width: 10),
-                Text(
-                  'Copiloto Apolar',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Copiloto Apolar',
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontSize: isCompact ? 15 : null,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Tooltip(
                   message: appState.hasManual
                       ? 'Versão ativa do manual oficial em tempo real'
                       : 'Nenhum manual oficial publicado',
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
+                      horizontal: 8,
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
@@ -108,35 +113,44 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 24),
-                _HeaderTabButton(
-                  label: 'Atendimento',
-                  icon: Icons.chat_outlined,
-                  selected: activeIndex == 0,
-                  onTap: () => _selectTab(0),
-                ),
-                if (canReview) ...[
-                  const SizedBox(width: 8),
+                if (!isCompact) ...[
+                  const SizedBox(width: 24),
                   _HeaderTabButton(
-                    label: 'Revisões',
-                    icon: Icons.fact_check_outlined,
-                    selected: activeIndex == 1,
-                    badgeCount: pendingCount,
-                    onTap: () => _selectTab(1),
+                    label: 'Atendimento',
+                    icon: Icons.chat_outlined,
+                    selected: activeIndex == 0,
+                    onTap: () => _selectTab(0),
                   ),
+                  if (canReview) ...[
+                    const SizedBox(width: 8),
+                    _HeaderTabButton(
+                      label: 'Revisões',
+                      icon: Icons.fact_check_outlined,
+                      selected: activeIndex == 1,
+                      badgeCount: pendingCount,
+                      onTap: () => _selectTab(1),
+                    ),
+                  ],
                 ],
               ],
             ),
             actions: [
               if (activeIndex == 0)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilledButton.tonalIcon(
+                if (isCompact)
+                  IconButton(
+                    tooltip: 'Novo atendimento',
                     onPressed: widget.chatController.resetSession,
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Novo atendimento'),
+                    icon: const Icon(Icons.add_comment_outlined),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilledButton.tonalIcon(
+                      onPressed: widget.chatController.resetSession,
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Novo atendimento'),
+                    ),
                   ),
-                ),
               IconButton(
                 tooltip: appState.isDarkMode
                     ? 'Alternar para tema claro'
@@ -156,9 +170,36 @@ class _HomeShellState extends State<HomeShell> {
                 },
                 icon: const Icon(Icons.logout_rounded),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: isCompact ? 4 : 12),
             ],
           ),
+          bottomNavigationBar: isCompact && canReview
+              ? NavigationBar(
+                  selectedIndex: activeIndex,
+                  onDestinationSelected: _selectTab,
+                  height: 64,
+                  destinations: [
+                    const NavigationDestination(
+                      icon: Icon(Icons.chat_outlined),
+                      selectedIcon: Icon(Icons.chat_rounded),
+                      label: 'Atendimento',
+                    ),
+                    NavigationDestination(
+                      icon: Badge(
+                        isLabelVisible: pendingCount > 0,
+                        label: Text('$pendingCount'),
+                        child: const Icon(Icons.fact_check_outlined),
+                      ),
+                      selectedIcon: Badge(
+                        isLabelVisible: pendingCount > 0,
+                        label: Text('$pendingCount'),
+                        child: const Icon(Icons.fact_check_rounded),
+                      ),
+                      label: 'Revisões',
+                    ),
+                  ],
+                )
+              : null,
           body: IndexedStack(
             index: activeIndex,
             children: [
