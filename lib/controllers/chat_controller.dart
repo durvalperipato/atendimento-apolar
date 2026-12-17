@@ -11,6 +11,7 @@ class ChatViewState extends NanoViewState {
     this.messages = const <ChatMessage>[],
     this.isSending = false,
     this.errorMessage,
+    this.lastFailedMessage,
   });
 
   /// Histórico da conversa atual (mantido apenas em memória).
@@ -22,27 +23,36 @@ class ChatViewState extends NanoViewState {
   /// Mensagem de erro amigável da última tentativa, se houver.
   final String? errorMessage;
 
+  /// Última pergunta que falhou no envio, usada pelo botão "Tentar novamente".
+  final String? lastFailedMessage;
+
   bool get hasMessages => messages.isNotEmpty;
 
   ChatViewState copyWith({
     List<ChatMessage>? messages,
     bool? isSending,
     String? errorMessage,
+    String? lastFailedMessage,
     bool clearError = false,
+    bool clearLastFailed = false,
   }) {
     return ChatViewState(
       messages: messages ?? this.messages,
       isSending: isSending ?? this.isSending,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      lastFailedMessage: clearLastFailed
+          ? null
+          : (lastFailedMessage ?? this.lastFailedMessage),
     );
   }
 
   @override
   List<Object?> get props => [
-        Object.hashAll(messages),
-        isSending,
-        errorMessage,
-      ];
+    Object.hashAll(messages),
+    isSending,
+    errorMessage,
+    lastFailedMessage,
+  ];
 }
 
 /// Controlador de atendimento em memória (`NanoController`).
@@ -51,16 +61,17 @@ class ChatViewState extends NanoViewState {
 /// tempo real vindo do [AppController], o atalho da Regra 8 ("Cliente não
 /// entendeu") e o reinício da sessão ("+ Novo atendimento").
 class ChatController extends NanoController<ChatViewState> {
-  ChatController({
-    required this.geminiService,
-    required this.appController,
-  }) : super(initialState: const ChatViewState());
+  ChatController({required this.geminiService, required this.appController})
+    : super(initialState: const ChatViewState());
 
   final GeminiService geminiService;
   final AppController appController;
 
   int _messageCounter = 0;
   int _sessionId = 0;
+  int _activeRequestId = 0;
+  List<ChatMessage>? _historyBeforeActiveRequest;
+  String? _inFlightMessageText;
 
   @override
   Future<void> init(String? id) async {}
@@ -74,8 +85,7 @@ class ChatController extends NanoController<ChatViewState> {
     if (!appState.hasGeminiConfig) {
       emitLoaded(
         viewState.copyWith(
-          errorMessage:
-              'Configure a API Key e o modelo do Gemini na aba Revisões antes de iniciar o atendimento.',
+          errorMessage: 'Configure a API Key e o modelo do Gemini na aba Revisões antes de iniciar o atendimento.',
         ),
       );
       return;
@@ -84,15 +94,19 @@ class ChatController extends NanoController<ChatViewState> {
     if (!appState.hasManual || appState.manual == null) {
       emitLoaded(
         viewState.copyWith(
-          errorMessage:
-              'Suba o manual oficial (.md) na aba Revisões antes de iniciar o atendimento.',
+          errorMessage: 'Suba o manual oficial (.md) na aba Revisões antes de iniciar o atendimento.',
         ),
       );
       return;
     }
 
     final activeSessionId = _sessionId;
-    final historyBeforeSend = List<ChatMessage>.unmodifiable(viewState.messages);
+    final requestId = ++_activeRequestId;
+    final historyBeforeSend = List<ChatMessage>.unmodifiable(
+      viewState.messages,
+    );
+    _historyBeforeActiveRequest = historyBeforeSend;
+    _inFlightMessageText = trimmed;
 
     final userMessage = ChatMessage(
       id: _nextMessageId('user'),
@@ -109,25 +123,31 @@ class ChatController extends NanoController<ChatViewState> {
         ]),
         isSending: true,
         clearError: true,
+        clearLastFailed: true,
       ),
     );
 
     final manual = appState.manual!;
-    final effectivePrompt = manual.systemPrompt.trim().isNotEmpty
-        ? manual.systemPrompt
-        : DEFAULT_SYSTEM_PROMPT;
 
     try {
       final replyText = await geminiService.sendChatMessage(
         apiKey: appState.secrets.apiKey,
         model: appState.secrets.model,
-        systemPrompt: effectivePrompt,
+        systemPrompt: DEFAULT_SYSTEM_PROMPT,
         manualMd: manual.conteudoMd,
         history: historyBeforeSend,
         userMessage: trimmed,
+        thinkingLevel: appState.secrets.thinkingLevel,
       );
 
-      if (isDisposed || activeSessionId != _sessionId) return;
+      if (isDisposed ||
+          activeSessionId != _sessionId ||
+          requestId != _activeRequestId) {
+        return;
+      }
+
+      _historyBeforeActiveRequest = null;
+      _inFlightMessageText = null;
 
       final modelMessage = ChatMessage(
         id: _nextMessageId('model'),
@@ -145,26 +165,70 @@ class ChatController extends NanoController<ChatViewState> {
           ]),
           isSending: false,
           clearError: true,
+          clearLastFailed: true,
         ),
       );
     } on GeminiServiceException catch (error) {
-      if (isDisposed || activeSessionId != _sessionId) return;
+      if (isDisposed ||
+          activeSessionId != _sessionId ||
+          requestId != _activeRequestId) {
+        return;
+      }
+      _historyBeforeActiveRequest = null;
+      _inFlightMessageText = null;
       emitLoaded(
         viewState.copyWith(
+          messages: historyBeforeSend,
           isSending: false,
           errorMessage: error.message,
+          lastFailedMessage: trimmed,
         ),
       );
     } catch (_) {
-      if (isDisposed || activeSessionId != _sessionId) return;
+      if (isDisposed ||
+          activeSessionId != _sessionId ||
+          requestId != _activeRequestId) {
+        return;
+      }
+      _historyBeforeActiveRequest = null;
+      _inFlightMessageText = null;
       emitLoaded(
         viewState.copyWith(
+          messages: historyBeforeSend,
           isSending: false,
-          errorMessage:
-              'Erro inesperado ao consultar o Copiloto. Tente novamente em instantes.',
+          errorMessage: 'Erro inesperado ao consultar o Copiloto. Tente novamente em instantes.',
+          lastFailedMessage: trimmed,
         ),
       );
     }
+  }
+
+  /// Cancela a consulta em andamento, restaura o histórico anterior e retorna
+  /// o texto enviado para devolvê-lo ao campo de digitação.
+  String? cancelCurrentRequest() {
+    if (!viewState.isSending) return null;
+    _activeRequestId++;
+    final restoredHistory = _historyBeforeActiveRequest ?? viewState.messages;
+    final cancelledText = _inFlightMessageText;
+    _historyBeforeActiveRequest = null;
+    _inFlightMessageText = null;
+
+    emitLoaded(
+      viewState.copyWith(
+        messages: restoredHistory,
+        isSending: false,
+        clearError: true,
+        clearLastFailed: true,
+      ),
+    );
+    return cancelledText;
+  }
+
+  /// Reenvia a última pergunta que falhou sem precisar copiar/colar novamente.
+  Future<void> retryLastMessage() {
+    final failed = viewState.lastFailedMessage;
+    if (failed == null || failed.trim().isEmpty) return Future<void>.value();
+    return sendMessage(failed);
   }
 
   /// Aciona a Regra 8 do prompt pedindo uma nova versão ainda mais simples
@@ -180,13 +244,18 @@ class ChatController extends NanoController<ChatViewState> {
   /// Limpa a conversa atual em memória para iniciar um novo atendimento.
   void resetSession() {
     _sessionId++;
+    _activeRequestId++;
+    _historyBeforeActiveRequest = null;
+    _inFlightMessageText = null;
     emitLoaded(const ChatViewState());
   }
 
   /// Limpa o erro exibido na aba de atendimento.
   void clearError() {
-    if (viewState.errorMessage == null) return;
-    emitLoaded(viewState.copyWith(clearError: true));
+    if (viewState.errorMessage == null && viewState.lastFailedMessage == null) {
+      return;
+    }
+    emitLoaded(viewState.copyWith(clearError: true, clearLastFailed: true));
   }
 
   String _nextMessageId(String prefix) {
@@ -194,4 +263,3 @@ class ChatController extends NanoController<ChatViewState> {
     return '${prefix}_${_sessionId}_$_messageCounter';
   }
 }
-

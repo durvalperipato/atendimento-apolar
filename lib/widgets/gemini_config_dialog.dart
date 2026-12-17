@@ -56,8 +56,16 @@ class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
 
   List<GeminiModelInfo> _availableModels = const <GeminiModelInfo>[];
   String? _selectedModelId;
+  late String _selectedThinkingLevel;
   String? _errorMessage;
   String? _infoMessage;
+
+  static const List<({String value, String label})> _thinkingOptions = [
+    (value: 'MINIMAL', label: 'MINIMAL — Mínimo (mais rápido)'),
+    (value: 'LOW', label: 'LOW — Baixo (equilibrado — recomendado)'),
+    (value: 'MEDIUM', label: 'MEDIUM — Médio (mais detalhado)'),
+    (value: 'HIGH', label: 'HIGH — Alto (máximo raciocínio, mais lento)'),
+  ];
 
   @override
   void initState() {
@@ -66,6 +74,10 @@ class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
     _apiKeyController = TextEditingController(text: secrets.apiKey);
     _manualModelController = TextEditingController(text: secrets.model);
     _selectedModelId = secrets.hasModel ? secrets.model : null;
+    _selectedThinkingLevel =
+        _thinkingOptions.any((o) => o.value == secrets.thinkingLevel)
+            ? secrets.thinkingLevel
+            : 'LOW';
   }
 
   @override
@@ -168,6 +180,7 @@ class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
       await widget.firestoreService.saveGeminiConfig(
         apiKey: apiKey,
         model: model,
+        thinkingLevel: _selectedThinkingLevel,
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -360,6 +373,32 @@ class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
                     ),
                   ),
                 ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _selectedThinkingLevel,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Nível de raciocínio (Thinking)',
+                  helperText:
+                      'Aplicado em modelos Gemini 3+ (modelos sem suporte usam fallback automático).',
+                ),
+                items: _thinkingOptions.map((option) {
+                  return DropdownMenuItem<String>(
+                    value: option.value,
+                    child: Text(
+                      option.label,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                }).toList(),
+                onChanged: _isSaving
+                    ? null
+                    : (value) {
+                        if (value != null) {
+                          setState(() => _selectedThinkingLevel = value);
+                        }
+                      },
+              ),
               if (_errorMessage != null) ...[
                 const SizedBox(height: 12),
                 Container(

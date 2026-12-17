@@ -75,6 +75,17 @@ class _ChatTabState extends State<ChatTab> {
     }
   }
 
+  void _cancelCurrentRequest() {
+    final cancelledText = widget.chatController.cancelCurrentRequest();
+    if (cancelledText != null && cancelledText.isNotEmpty) {
+      _inputController.text = cancelledText;
+      _inputController.selection = TextSelection.fromPosition(
+        TextPosition(offset: cancelledText.length),
+      );
+    }
+    _inputFocusNode.requestFocus();
+  }
+
   Future<void> _openSuggestDialog(ChatMessage modelMessage) async {
     final userEmail = widget.appController.viewState.userEmail ?? '';
     final created = await SuggestImprovementDialog.showCreate(
@@ -172,12 +183,17 @@ class _ChatTabState extends State<ChatTab> {
               _InlineBanner(
                 message: chatState.errorMessage!,
                 onDismiss: widget.chatController.clearError,
+                onRetry: chatState.lastFailedMessage != null &&
+                        !chatState.isSending
+                    ? widget.chatController.retryLastMessage
+                    : null,
               ),
             _ChatComposer(
               controller: _inputController,
               focusNode: _inputFocusNode,
               isSending: chatState.isSending,
               onSend: _sendCurrentInput,
+              onCancel: _cancelCurrentRequest,
             ),
           ],
         );
@@ -445,10 +461,12 @@ class _InlineBanner extends StatelessWidget {
   const _InlineBanner({
     required this.message,
     required this.onDismiss,
+    this.onRetry,
   });
 
   final String message;
   final VoidCallback onDismiss;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -475,6 +493,17 @@ class _InlineBanner extends StatelessWidget {
               ),
             ),
           ),
+          if (onRetry != null) ...[
+            const SizedBox(width: 8),
+            TextButton.icon(
+              onPressed: onRetry,
+              style: TextButton.styleFrom(
+                foregroundColor: colorScheme.onErrorContainer,
+              ),
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Tentar novamente'),
+            ),
+          ],
           IconButton(
             visualDensity: VisualDensity.compact,
             onPressed: onDismiss,
@@ -496,12 +525,14 @@ class _ChatComposer extends StatelessWidget {
     required this.focusNode,
     required this.isSending,
     required this.onSend,
+    required this.onCancel,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool isSending;
   final VoidCallback onSend;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -553,20 +584,24 @@ class _ChatComposer extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              FilledButton.icon(
-                onPressed: isSending ? null : onSend,
-                icon: isSending
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colorScheme.onPrimary,
-                        ),
-                      )
-                    : const Icon(Icons.send_rounded, size: 18),
-                label: const Text('Enviar'),
-              ),
+              if (isSending)
+                OutlinedButton.icon(
+                  onPressed: onCancel,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.dangerRed,
+                    side: BorderSide(
+                      color: AppTheme.dangerRed.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                  label: const Text('Cancelar'),
+                )
+              else
+                FilledButton.icon(
+                  onPressed: onSend,
+                  icon: const Icon(Icons.send_rounded, size: 18),
+                  label: const Text('Enviar'),
+                ),
             ],
           ),
         ),

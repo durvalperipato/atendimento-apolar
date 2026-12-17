@@ -177,30 +177,57 @@ class _ModelMessageBubble extends StatelessWidget {
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(18),
                 child: MarkdownBody(
-                  data: message.text,
+                  data: _formatMarkdownForDisplay(message.text),
                   selectable: true,
                   onTapLink: (_, href, _) => _openLink(context, href),
                   styleSheet: MarkdownStyleSheet(
-                    p: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+                    blockSpacing: 10,
+                    p: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 14.5,
+                      height: 1.6,
+                    ),
                     h1: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
+                      color: colorScheme.onSurface,
                     ),
                     h2: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: colorScheme.primary,
                     ),
+                    h2Padding: const EdgeInsets.only(top: 14, bottom: 4),
                     h3: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: colorScheme.onSurface,
                     ),
+                    h3Padding: const EdgeInsets.only(top: 14, bottom: 4),
                     strong: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w700,
+                      color: colorScheme.onSurface,
                     ),
                     em: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 14.5,
                       fontStyle: FontStyle.italic,
                     ),
-                    listBullet: theme.textTheme.bodyMedium,
+                    listBullet: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: colorScheme.primary,
+                    ),
+                    horizontalRuleDecoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(
+                          color: colorScheme.outlineVariant
+                              .withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ),
                     a: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 14.5,
                       color: colorScheme.primary,
                       decoration: TextDecoration.underline,
                     ),
@@ -235,18 +262,22 @@ class _ModelMessageBubble extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     for (var i = 0; i < speeches.length; i++)
-                      FilledButton.tonalIcon(
-                        onPressed: () => _copySpeech(
-                          context,
-                          speeches[i],
-                          multiple: speeches.length > 1,
-                        ),
-                        icon: const Icon(Icons.copy_rounded, size: 16),
-                        label: Text(
-                          _copyButtonLabel(
+                      Tooltip(
+                        message: speeches[i].scenarioTitle ??
+                            'Copiar texto pronto para enviar ao cliente',
+                        child: FilledButton.tonalIcon(
+                          onPressed: () => _copySpeech(
+                            context,
                             speeches[i],
-                            index: i,
-                            total: speeches.length,
+                            multiple: speeches.length > 1,
+                          ),
+                          icon: const Icon(Icons.copy_rounded, size: 16),
+                          label: Text(
+                            _copyButtonLabel(
+                              speeches[i],
+                              index: i,
+                              total: speeches.length,
+                            ),
                           ),
                         ),
                       ),
@@ -270,18 +301,76 @@ class _ModelMessageBubble extends StatelessWidget {
     );
   }
 
+  /// Melhora a leitura visual das 4 seções fixas (que vêm em `*...*` estilo
+  /// WhatsApp e no Markdown padrão ficariam em itálico fino) e destaca cenários.
+  static String _formatMarkdownForDisplay(String raw) {
+    var text = raw.replaceAll('\r\n', '\n');
+
+    text = text.replaceAllMapped(
+      RegExp(
+        r'^[ \t]*(?:#{1,6}[ \t]*)?(?:\*{1,2}|_{1,2})?(CEN[ÁA]RIO\s+[A-Z0-9][^\n]*?)(?:\*{1,2}|_{1,2})?[ \t]*$',
+        multiLine: true,
+        caseSensitive: false,
+      ),
+      (m) => '\n---\n\n## 📌 ${m.group(1)!.trim()}\n',
+    );
+
+    text = text.replaceAllMapped(
+      RegExp(
+        r'^[ \t]*(?:#{1,6}[ \t]*)?(?:\*{1,2}|_{1,2})?1\.\s*Checar\s*/\s*Perguntar\s*:?(?:\*{1,2}|_{1,2})?\s*:?[ \t]*',
+        multiLine: true,
+        caseSensitive: false,
+      ),
+      (_) => '\n### 🔍 1. Checar / Perguntar\n\n',
+    );
+
+    text = text.replaceAllMapped(
+      RegExp(
+        r'^[ \t]*(?:#{1,6}[ \t]*)?(?:\*{1,2}|_{1,2})?2\.\s*(?:Falar(?:\s*/\s*Enviar)?|Enviar)\s+ao\s+cliente\s*:?(?:\*{1,2}|_{1,2})?\s*:?[ \t]*',
+        multiLine: true,
+        caseSensitive: false,
+      ),
+      (_) => '\n### 💬 2. Falar / Enviar ao cliente\n\n',
+    );
+
+    text = text.replaceAllMapped(
+      RegExp(
+        r'^[ \t]*(?:#{1,6}[ \t]*)?(?:\*{1,2}|_{1,2})?3\.\s*Fazer\s+no\s+sistema(?:\s*\([^)]*\))?\s*:?(?:\*{1,2}|_{1,2})?\s*:?[ \t]*',
+        multiLine: true,
+        caseSensitive: false,
+      ),
+      (_) => '\n### 💻 3. Fazer no sistema (Você)\n\n',
+    );
+
+    text = text.replaceAllMapped(
+      RegExp(
+        r'^[ \t]*(?:#{1,6}[ \t]*)?(?:\*{1,2}|_{1,2})?4\.\s*Trava\s*/\s*Prazo\s*:?(?:\*{1,2}|_{1,2})?\s*:?[ \t]*',
+        multiLine: true,
+        caseSensitive: false,
+      ),
+      (_) => '\n### ⏱️ 4. Trava / Prazo\n\n',
+    );
+
+    return text.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+  }
+
   String _copyButtonLabel(
     ExtractedSpeech speech, {
     required int index,
     required int total,
   }) {
-    if (total <= 1) return 'Copiar fala';
+    if (total <= 1) return 'Copiar texto para cliente';
     final title = speech.scenarioTitle;
     if (title != null && title.isNotEmpty) {
-      final compact = title.length > 34 ? '${title.substring(0, 34)}…' : title;
-      return 'Copiar fala ($compact)';
+      final match = RegExp(
+        r'CEN[ÁA]RIO\s+([A-Z0-9]+)',
+        caseSensitive: false,
+      ).firstMatch(title);
+      if (match != null) {
+        return 'Copiar Cenário ${match.group(1)!.toUpperCase()}';
+      }
     }
-    return 'Copiar fala (Cenário ${index + 1})';
+    return 'Copiar Cenário ${String.fromCharCode(65 + index)}';
   }
 
   Future<void> _copySpeech(
@@ -292,8 +381,8 @@ class _ModelMessageBubble extends StatelessWidget {
     await Clipboard.setData(ClipboardData(text: speech.text));
     if (!context.mounted) return;
     final label = multiple && speech.scenarioTitle != null
-        ? 'Fala copiada (${speech.scenarioTitle})!'
-        : 'Fala pronta para WhatsApp copiada!';
+        ? 'Texto para o cliente copiado (${speech.scenarioTitle})!'
+        : 'Texto para o cliente copiado!';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(

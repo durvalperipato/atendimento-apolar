@@ -499,7 +499,7 @@ class _GovernanceHeaderCard extends StatelessWidget {
         : 'Nenhum manual publicado ainda. Suba o arquivo .md inicial.';
 
     final geminiSubtitle = appState.hasGeminiConfig
-        ? 'Modelo ativo: ${appState.secrets.model} • API Key configurada'
+        ? 'Modelo ativo: ${appState.secrets.model} • Thinking: ${appState.secrets.thinkingLevel} • API Key configurada'
         : 'API Key e modelo ainda não configurados.';
 
     return Card(

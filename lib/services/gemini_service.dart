@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:nano_core/nano_core.dart';
@@ -71,7 +72,9 @@ class GeminiService {
           for (final item in rawModels) {
             if (item is Map<String, dynamic>) {
               final info = GeminiModelInfo.fromJson(item);
-              if (info.id.isNotEmpty && info.supportsGenerateContent) {
+              if (info.id.isNotEmpty &&
+                  info.supportsGenerateContent &&
+                  _isTextChatModel(info.id)) {
                 byId[info.id] = info;
               }
             }
@@ -103,6 +106,7 @@ class GeminiService {
     required String manualMd,
     required List<ChatMessage> history,
     required String userMessage,
+    String thinkingLevel = 'LOW',
   }) async {
     final normalizedKey = _requireApiKey(apiKey);
     final normalizedModel = _requireModel(model);
@@ -126,7 +130,7 @@ class GeminiService {
       },
     ];
 
-    final payload = <String, dynamic>{
+    final basePayload = <String, dynamic>{
       'system_instruction': <String, dynamic>{
         'parts': <Map<String, dynamic>>[
           <String, dynamic>{'text': combinedInstruction},
@@ -135,18 +139,71 @@ class GeminiService {
       'contents': contents,
     };
 
-    try {
-      final response = await httpClient.post<Map<String, dynamic>>(
-        '$_baseUrl/models/${Uri.encodeComponent(normalizedModel)}:generateContent',
-        data: payload,
-        headers: <String, String>{
-          'x-goog-api-key': normalizedKey,
+    final normalizedLevel = thinkingLevel.trim().isEmpty
+        ? 'LOW'
+        : thinkingLevel.trim().toUpperCase();
+
+    final fastPayload = <String, dynamic>{
+      ...basePayload,
+      'generationConfig': <String, dynamic>{
+        'thinkingConfig': <String, dynamic>{
+          'thinkingLevel': normalizedLevel,
         },
+      },
+    };
+
+    final endpoint =
+        '$_baseUrl/models/${Uri.encodeComponent(normalizedModel)}:generateContent';
+    final headers = <String, String>{
+      'x-goog-api-key': normalizedKey,
+    };
+
+    try {
+      final response = await _postWithTransientRetry(
+        endpoint: endpoint,
+        payload: fastPayload,
+        headers: headers,
       );
 
       return _extractCandidateText(response.data);
     } on NanoHttpError catch (error) {
+      if (_isUnsupportedThinkingConfigError(error)) {
+        try {
+          final fallbackResponse = await _postWithTransientRetry(
+            endpoint: endpoint,
+            payload: basePayload,
+            headers: headers,
+          );
+          return _extractCandidateText(fallbackResponse.data);
+        } on NanoHttpError catch (fallbackError) {
+          throw _mapHttpError(fallbackError);
+        }
+      }
       throw _mapHttpError(error);
+    }
+  }
+
+  /// Faz 1 tentativa extra silenciosa após curto atraso em caso de HTTP 503
+  /// (sobrecarga momentânea do modelo na Gemini API).
+  Future<NanoHttpResponse<Map<String, dynamic>>> _postWithTransientRetry({
+    required String endpoint,
+    required Map<String, dynamic> payload,
+    required Map<String, String> headers,
+  }) async {
+    try {
+      return await httpClient.post<Map<String, dynamic>>(
+        endpoint,
+        data: payload,
+        headers: headers,
+      );
+    } on NanoHttpError catch (error) {
+      if (error.statusCode != 503) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      return httpClient.post<Map<String, dynamic>>(
+        endpoint,
+        data: payload,
+        headers: headers,
+      );
     }
   }
 
@@ -337,6 +394,7 @@ $currentManualMd
     final buffer = StringBuffer();
     for (final part in parts) {
       if (part is Map<String, dynamic>) {
+        if (part['thought'] == true) continue;
         final text = part['text'];
         if (text is String && text.isNotEmpty) {
           buffer.write(text);
@@ -380,6 +438,12 @@ $currentManualMd
   GeminiServiceException _mapHttpError(NanoHttpError error) {
     final code = error.statusCode;
 
+    if (error.error is TimeoutException) {
+      return const GeminiServiceException(
+        'O modelo demorou mais de 60s para responder (timeout). Tente novamente ou selecione um modelo Flash mais rápido no modal de configuração.',
+      );
+    }
+
     if (code == 400 || code == 401 || code == 403) {
       return GeminiServiceException(
         'Chave da Gemini API inválida, sem permissão ou bloqueada para este domínio (HTTP $code). Verifique a API Key no modal de configuração da aba Revisões.',
@@ -412,6 +476,28 @@ $currentManualMd
       'Não foi possível se comunicar com a Gemini API. Verifique sua conexão e a configuração da chave/modelo no modal de configuração.',
       statusCode: code,
     );
+  }
+
+  static bool _isUnsupportedThinkingConfigError(NanoHttpError error) {
+    if (error.statusCode != 400) return false;
+    final lower = error.message.toLowerCase();
+    return lower.contains('thinking') || lower.contains('generationconfig');
+  }
+
+  static bool _isTextChatModel(String modelId) {
+    final lower = modelId.toLowerCase();
+    const excludedTokens = <String>[
+      '-tts',
+      '-image',
+      'embedding',
+      'imagen',
+      'veo',
+      'aqa',
+      'lyria',
+      'robotics',
+      'computer-use',
+    ];
+    return !excludedTokens.any(lower.contains);
   }
 
   static int _compareModels(GeminiModelInfo a, GeminiModelInfo b) {
