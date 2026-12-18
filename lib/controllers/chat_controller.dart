@@ -10,6 +10,7 @@ class ChatViewState extends NanoViewState {
   const ChatViewState({
     this.messages = const <ChatMessage>[],
     this.isSending = false,
+    this.loadingStatusMessage,
     this.errorMessage,
     this.lastFailedMessage,
   });
@@ -19,6 +20,9 @@ class ChatViewState extends NanoViewState {
 
   /// Indica se há uma consulta em andamento na Gemini API.
   final bool isSending;
+
+  /// Mensagem contextual exibida durante o carregamento (ex.: 2ª tentativa).
+  final String? loadingStatusMessage;
 
   /// Mensagem de erro amigável da última tentativa, se houver.
   final String? errorMessage;
@@ -31,14 +35,19 @@ class ChatViewState extends NanoViewState {
   ChatViewState copyWith({
     List<ChatMessage>? messages,
     bool? isSending,
+    String? loadingStatusMessage,
     String? errorMessage,
     String? lastFailedMessage,
+    bool clearLoadingStatus = false,
     bool clearError = false,
     bool clearLastFailed = false,
   }) {
     return ChatViewState(
       messages: messages ?? this.messages,
       isSending: isSending ?? this.isSending,
+      loadingStatusMessage: clearLoadingStatus
+          ? null
+          : (loadingStatusMessage ?? this.loadingStatusMessage),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       lastFailedMessage: clearLastFailed
           ? null
@@ -50,6 +59,7 @@ class ChatViewState extends NanoViewState {
   List<Object?> get props => [
     Object.hashAll(messages),
     isSending,
+    loadingStatusMessage,
     errorMessage,
     lastFailedMessage,
   ];
@@ -122,6 +132,7 @@ class ChatController extends NanoController<ChatViewState> {
           userMessage,
         ]),
         isSending: true,
+        clearLoadingStatus: true,
         clearError: true,
         clearLastFailed: true,
       ),
@@ -141,6 +152,24 @@ class ChatController extends NanoController<ChatViewState> {
         history: historyBeforeSend,
         userMessage: trimmed,
         thinkingLevel: appState.secrets.thinkingLevel,
+        isCancelled: () =>
+            isDisposed ||
+            activeSessionId != _sessionId ||
+            requestId != _activeRequestId,
+        onRetry: (attempt, statusCode) {
+          if (isDisposed ||
+              activeSessionId != _sessionId ||
+              requestId != _activeRequestId) {
+            return;
+          }
+          final codeText = statusCode != null ? ' (HTTP $statusCode)' : '';
+          emitLoaded(
+            viewState.copyWith(
+              loadingStatusMessage:
+                  'Instabilidade na Gemini API$codeText — tentando novamente ($attemptª tentativa)...',
+            ),
+          );
+        },
       );
 
       if (isDisposed ||
@@ -167,6 +196,7 @@ class ChatController extends NanoController<ChatViewState> {
             modelMessage,
           ]),
           isSending: false,
+          clearLoadingStatus: true,
           clearError: true,
           clearLastFailed: true,
         ),
@@ -183,6 +213,7 @@ class ChatController extends NanoController<ChatViewState> {
         viewState.copyWith(
           messages: historyBeforeSend,
           isSending: false,
+          clearLoadingStatus: true,
           errorMessage: error.message,
           lastFailedMessage: trimmed,
         ),
@@ -199,6 +230,7 @@ class ChatController extends NanoController<ChatViewState> {
         viewState.copyWith(
           messages: historyBeforeSend,
           isSending: false,
+          clearLoadingStatus: true,
           errorMessage: 'Erro inesperado ao consultar o Copiloto. Tente novamente em instantes.',
           lastFailedMessage: trimmed,
         ),
@@ -220,6 +252,7 @@ class ChatController extends NanoController<ChatViewState> {
       viewState.copyWith(
         messages: restoredHistory,
         isSending: false,
+        clearLoadingStatus: true,
         clearError: true,
         clearLastFailed: true,
       ),

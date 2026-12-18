@@ -24,9 +24,11 @@ abstract final class SpeechExtractor {
   );
 
   static final RegExp _block2HeaderRegex = RegExp(
-    r'^[ \t]*(?:#{1,6}[ \t]*)?(?:>\s*)?(?:\*{1,2}|_{1,2})?2\.\s*'
-    r'(?:Falar(?:\s*/\s*Enviar)?|Enviar)\s+ao\s+cliente\s*:?'
-    r'(?:\*{1,2}|_{1,2})?\s*:?[ \t]*',
+    r'^[ \t]*(?:'
+    r'(?:#{1,6}[ \t]*)(?:\*{1,2}|_{1,2})?2\.\s*[^\n*:]{2,60}?:?(?:\*{1,2}|_{1,2})?\s*:?[ \t]*'
+    r'|(?:>\s*)?(?:\*{1,2}|_{1,2})2\.\s*[^\n*:]{2,60}?:?(?:\*{1,2}|_{1,2})\s*:?[ \t]*'
+    r'|(?:>\s*)?2\.\s*(?:Falar(?:\s*/\s*Enviar)?|Enviar)\s+ao\s+cliente\s*:?[ \t]*'
+    r')',
     multiLine: true,
     caseSensitive: false,
   );
@@ -39,11 +41,9 @@ abstract final class SpeechExtractor {
   );
 
   static final RegExp _sectionBoundaryRegex = RegExp(
-    r'^[ \t]*(?:#{1,6}[ \t]*)?(?:>\s*)?(?:\*{1,2}|_{1,2})?(?:'
-    r'1\.\s*Checar'
-    r'|3\.\s*Fazer'
-    r'|4\.\s*Trava'
-    r'|CEN[ÁA]RIO\s+[A-Z0-9]'
+    r'^[ \t]*(?:#{1,6}[ \t]*)?(?:>\s*)?(?:'
+    r'(?:\*{1,2}|_{1,2})[134]\.\s*[^\n*:]{2,60}?:?(?:\*{1,2}|_{1,2})'
+    r'|(?:\*{1,2}|_{1,2})?(?:1\.\s*Checar|3\.\s*Fazer|4\.\s*Trava|CEN[ÁA]RIO\s+[A-Z0-9])'
     r')',
     multiLine: true,
     caseSensitive: false,
@@ -55,6 +55,10 @@ abstract final class SpeechExtractor {
   static final RegExp _doubleAsteriskBoldRegex = RegExp(r'\*\*([^\n*]+?)\*\*');
   static final RegExp _headingPrefixRegex = RegExp(
     r'^[ \t]*#{1,6}[ \t]+',
+    multiLine: true,
+  );
+  static final RegExp _blockquotePrefixRegex = RegExp(
+    r'^[ \t]*>[ \t]?',
     multiLine: true,
   );
   static final RegExp _trailingRuleRegex = RegExp(
@@ -161,6 +165,7 @@ abstract final class SpeechExtractor {
 
     text = text.replaceFirst(_leadingRuleRegex, '');
     text = text.replaceFirst(_trailingRuleRegex, '');
+    text = text.replaceAll(_blockquotePrefixRegex, '');
     text = text.replaceAll(_headingPrefixRegex, '');
 
     // Converte links Markdown [label](url) em texto simples pronto para WhatsApp.

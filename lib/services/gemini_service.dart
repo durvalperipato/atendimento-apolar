@@ -107,6 +107,8 @@ class GeminiService {
     required List<ChatMessage> history,
     required String userMessage,
     String thinkingLevel = 'LOW',
+    void Function(int attempt, int? statusCode)? onRetry,
+    bool Function()? isCancelled,
   }) async {
     final normalizedKey = _requireApiKey(apiKey);
     final normalizedModel = _requireModel(model);
@@ -163,6 +165,8 @@ class GeminiService {
         endpoint: endpoint,
         payload: fastPayload,
         headers: headers,
+        onRetry: onRetry,
+        isCancelled: isCancelled,
       );
 
       return _extractCandidateText(response.data);
@@ -173,6 +177,8 @@ class GeminiService {
             endpoint: endpoint,
             payload: basePayload,
             headers: headers,
+            onRetry: onRetry,
+            isCancelled: isCancelled,
           );
           return _extractCandidateText(fallbackResponse.data);
         } on NanoHttpError catch (fallbackError) {
@@ -183,12 +189,15 @@ class GeminiService {
     }
   }
 
-  /// Faz 1 tentativa extra silenciosa após curto atraso em caso de HTTP 503
-  /// (sobrecarga momentânea do modelo na Gemini API).
+  /// Faz 1 tentativa extra após curto atraso em caso de erro transitório
+  /// (`500`, `502`, `503`, `504`), notificando a UI via [onRetry] e
+  /// respeitando cancelamento via [isCancelled].
   Future<NanoHttpResponse<Map<String, dynamic>>> _postWithTransientRetry({
     required String endpoint,
     required Map<String, dynamic> payload,
     required Map<String, String> headers,
+    void Function(int attempt, int? statusCode)? onRetry,
+    bool Function()? isCancelled,
   }) async {
     try {
       return await httpClient.post<Map<String, dynamic>>(
@@ -197,8 +206,15 @@ class GeminiService {
         headers: headers,
       );
     } on NanoHttpError catch (error) {
-      if (error.statusCode != 503) rethrow;
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      final code = error.statusCode;
+      final isTransientServerError =
+          code == 500 || code == 502 || code == 503 || code == 504;
+      if (!isTransientServerError || isCancelled?.call() == true) rethrow;
+
+      onRetry?.call(2, code);
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+
+      if (isCancelled?.call() == true) rethrow;
       return httpClient.post<Map<String, dynamic>>(
         endpoint,
         data: payload,

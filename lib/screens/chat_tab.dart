@@ -166,7 +166,9 @@ class _ChatTabState extends State<ChatTab> {
                       separatorBuilder: (_, _) => const SizedBox(height: 16),
                       itemBuilder: (context, index) {
                         if (index == chatState.messages.length) {
-                          return const _ThinkingIndicator();
+                          return _ThinkingIndicator(
+                            statusText: chatState.loadingStatusMessage,
+                          );
                         }
                         final message = chatState.messages[index];
                         return ChatMessageBubble(
@@ -418,37 +420,51 @@ class _EmptyChatState extends StatelessWidget {
 }
 
 class _ThinkingIndicator extends StatelessWidget {
-  const _ThinkingIndicator();
+  const _ThinkingIndicator({this.statusText});
+
+  final String? statusText;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isRetry = statusText != null && statusText!.isNotEmpty;
 
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerLow,
+          color: isRetry
+              ? AppTheme.warningAmber.withValues(alpha: 0.12)
+              : colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+            color: isRetry
+                ? AppTheme.warningAmber.withValues(alpha: 0.55)
+                : colorScheme.outlineVariant.withValues(alpha: 0.5),
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(
+            SizedBox(
               width: 16,
               height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: isRetry ? AppTheme.warningAmber : null,
+              ),
             ),
             const SizedBox(width: 12),
-            Text(
-              'Consultando o manual oficial...',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+            Flexible(
+              child: Text(
+                statusText ?? 'Consultando o manual oficial...',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: isRetry
+                      ? AppTheme.warningAmber
+                      : colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],

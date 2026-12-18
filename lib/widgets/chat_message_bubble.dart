@@ -219,6 +219,7 @@ class _ModelMessageBubble extends StatelessWidget {
                     p: theme.textTheme.bodyMedium?.copyWith(
                       fontSize: 14.5,
                       height: 1.6,
+                      color: colorScheme.onSurface,
                     ),
                     h1: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
@@ -244,6 +245,16 @@ class _ModelMessageBubble extends StatelessWidget {
                     em: theme.textTheme.bodyMedium?.copyWith(
                       fontSize: 14.5,
                       fontStyle: FontStyle.italic,
+                      color: colorScheme.onSurface,
+                    ),
+                    blockquote: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 14.5,
+                      height: 1.6,
+                      color: colorScheme.onSurface,
+                    ),
+                    blockquotePadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
                     ),
                     listBullet: theme.textTheme.bodyMedium?.copyWith(
                       fontSize: 14.5,
@@ -264,8 +275,19 @@ class _ModelMessageBubble extends StatelessWidget {
                       decoration: TextDecoration.underline,
                     ),
                     code: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 13.5,
+                      height: 1.55,
                       fontFamily: 'monospace',
+                      color: colorScheme.onSurface,
                       backgroundColor: colorScheme.surfaceContainerHigh,
+                    ),
+                    codeblockPadding: const EdgeInsets.all(12),
+                    codeblockDecoration: BoxDecoration(
+                      color: colorScheme.surfaceContainer,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+                      ),
                     ),
                     blockquoteDecoration: BoxDecoration(
                       color: colorScheme.surfaceContainer,
@@ -276,6 +298,13 @@ class _ModelMessageBubble extends StatelessWidget {
                           width: 3,
                         ),
                       ),
+                    ),
+                    tableBody: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurface,
+                    ),
+                    tableHead: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -333,8 +362,8 @@ class _ModelMessageBubble extends StatelessWidget {
     );
   }
 
-  /// Melhora a leitura visual das 4 seções fixas (que vêm em `*...*` estilo
-  /// WhatsApp e no Markdown padrão ficariam em itálico fino) e destaca cenários.
+  /// Melhora a leitura visual das 4 seções numeradas (mesmo quando o usuário
+  /// customiza o título em Configurações → Instruções) e destaca cenários.
   static String _formatMarkdownForDisplay(String raw) {
     var text = raw.replaceAll('\r\n', '\n');
 
@@ -347,40 +376,27 @@ class _ModelMessageBubble extends StatelessWidget {
       (m) => '\n---\n\n## 📌 ${m.group(1)!.trim()}\n',
     );
 
-    text = text.replaceAllMapped(
-      RegExp(
-        r'^[ \t]*(?:#{1,6}[ \t]*)?(?:\*{1,2}|_{1,2})?1\.\s*Checar\s*/\s*Perguntar\s*:?(?:\*{1,2}|_{1,2})?\s*:?[ \t]*',
-        multiLine: true,
-        caseSensitive: false,
-      ),
-      (_) => '\n### 🔍 1. Checar / Perguntar\n\n',
-    );
+    const sectionIcons = <String, String>{
+      '1': '🔍',
+      '2': '💬',
+      '3': '💻',
+      '4': '⏱️',
+    };
 
+    // Promove qualquer cabeçalho no formato `*1. Título:*`, `**2. Título:**` ou
+    // `### 3. Título:` para H3 em negrito com ícone, preservando o título exato
+    // configurado pelo usuário em Instruções.
     text = text.replaceAllMapped(
       RegExp(
-        r'^[ \t]*(?:#{1,6}[ \t]*)?(?:\*{1,2}|_{1,2})?2\.\s*(?:Falar(?:\s*/\s*Enviar)?|Enviar)\s+ao\s+cliente\s*:?(?:\*{1,2}|_{1,2})?\s*:?[ \t]*',
+        r'^[ \t]*(?:#{1,6}[ \t]*)?(?:\*{1,2}|_{1,2})([1-4])\.\s*([^\n*:]{2,60}?)\s*:?(?:\*{1,2}|_{1,2})\s*:?[ \t]*',
         multiLine: true,
-        caseSensitive: false,
       ),
-      (_) => '\n### 💬 2. Falar / Enviar ao cliente\n\n',
-    );
-
-    text = text.replaceAllMapped(
-      RegExp(
-        r'^[ \t]*(?:#{1,6}[ \t]*)?(?:\*{1,2}|_{1,2})?3\.\s*Fazer\s+no\s+sistema(?:\s*\([^)]*\))?\s*:?(?:\*{1,2}|_{1,2})?\s*:?[ \t]*',
-        multiLine: true,
-        caseSensitive: false,
-      ),
-      (_) => '\n### 💻 3. Fazer no sistema (Você)\n\n',
-    );
-
-    text = text.replaceAllMapped(
-      RegExp(
-        r'^[ \t]*(?:#{1,6}[ \t]*)?(?:\*{1,2}|_{1,2})?4\.\s*Trava\s*/\s*Prazo\s*:?(?:\*{1,2}|_{1,2})?\s*:?[ \t]*',
-        multiLine: true,
-        caseSensitive: false,
-      ),
-      (_) => '\n### ⏱️ 4. Trava / Prazo\n\n',
+      (m) {
+        final number = m.group(1)!;
+        final title = m.group(2)!.trim();
+        final icon = sectionIcons[number] ?? '•';
+        return '\n### $icon $number. $title\n\n';
+      },
     );
 
     return text.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
