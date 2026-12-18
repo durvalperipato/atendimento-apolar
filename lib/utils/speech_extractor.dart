@@ -23,6 +23,20 @@ abstract final class SpeechExtractor {
     r'^\s*(?:#{1,6}\s*)?(?:>\s*)?(?:\*{1,2}|_{1,2})?\s*🛑',
   );
 
+  static final RegExp _notInManualRegex = RegExp(
+    r'^\s*(?:#{1,6}\s*)?(?:>\s*)?(?:\*{1,2}|_{1,2})?\s*n[ãa]o\s+consta\s+no\s+manual\.?\s*(?:\*{1,2}|_{1,2})?\s*$',
+    caseSensitive: false,
+  );
+
+  /// Retorna `true` quando a resposta não contém fala para o cliente
+  /// (ex.: trava `🛑 PARE` ou `"Não consta no manual."`).
+  static bool isNonSpeechResponse(String response) {
+    final trimmed = response.trim();
+    if (trimmed.isEmpty) return true;
+    return _leadingStopRegex.hasMatch(trimmed) ||
+        _notInManualRegex.hasMatch(trimmed);
+  }
+
   static final RegExp _block2HeaderRegex = RegExp(
     r'^[ \t]*(?:'
     r'(?:#{1,6}[ \t]*)(?:\*{1,2}|_{1,2})?2\.\s*[^\n*:]{2,60}?:?(?:\*{1,2}|_{1,2})?\s*:?[ \t]*'
@@ -84,8 +98,8 @@ abstract final class SpeechExtractor {
     final trimmed = response.trim();
     if (trimmed.isEmpty) return const <ExtractedSpeech>[];
 
-    // Regra 6: resposta iniciada com 🛑 não deve oferecer cópia de fala.
-    if (_leadingStopRegex.hasMatch(trimmed)) {
+    // Regra 6: resposta iniciada com 🛑 ou "Não consta no manual." não oferece cópia.
+    if (isNonSpeechResponse(trimmed)) {
       return const <ExtractedSpeech>[];
     }
 

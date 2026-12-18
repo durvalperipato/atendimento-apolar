@@ -146,7 +146,7 @@ class ChatController extends NanoController<ChatViewState> {
         : DEFAULT_SYSTEM_PROMPT;
 
     try {
-      final replyText = await geminiService.sendChatMessage(
+      final result = await geminiService.sendChatMessage(
         apiKey: appState.secrets.apiKey,
         model: appState.secrets.model,
         systemPrompt: effectivePrompt,
@@ -154,6 +154,7 @@ class ChatController extends NanoController<ChatViewState> {
         history: historyBeforeSend,
         userMessage: trimmed,
         thinkingLevel: appState.secrets.thinkingLevel,
+        fallbackModel: appState.secrets.fallbackModel,
         isCancelled: () =>
             isDisposed ||
             activeSessionId != _sessionId ||
@@ -172,6 +173,19 @@ class ChatController extends NanoController<ChatViewState> {
             ),
           );
         },
+        onFallback: (fallbackModelId) {
+          if (isDisposed ||
+              activeSessionId != _sessionId ||
+              requestId != _activeRequestId) {
+            return;
+          }
+          emitLoaded(
+            viewState.copyWith(
+              loadingStatusMessage:
+                  'Modelo principal instável — tentando modelo reserva ($fallbackModelId)...',
+            ),
+          );
+        },
       );
 
       if (isDisposed ||
@@ -186,9 +200,10 @@ class ChatController extends NanoController<ChatViewState> {
       final modelMessage = ChatMessage(
         id: _nextMessageId('model'),
         role: ChatRole.model,
-        text: replyText,
+        text: result.text,
         timestamp: DateTime.now(),
         sourceQuestion: trimmed,
+        fallbackModelUsed: result.fallbackModelUsed,
       );
 
       emitLoaded(

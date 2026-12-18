@@ -189,11 +189,12 @@ class FirestoreService {
     });
   }
 
-  /// Salva `gemini_api_key`, `gemini_model` e `gemini_thinking_level` em
-  /// `config/secrets`.
+  /// Salva `gemini_api_key`, `gemini_model`, `gemini_fallback_model` e
+  /// `gemini_thinking_level` em `config/secrets`.
   Future<void> saveGeminiConfig({
     required String apiKey,
     required String model,
+    String fallbackModel = '',
     String thinkingLevel = GeminiSecrets.defaultThinkingLevel,
   }) async {
     final normalizedKey = apiKey.trim();
@@ -201,6 +202,10 @@ class FirestoreService {
     final normalizedModel = trimmedModel.startsWith('models/')
         ? trimmedModel.substring('models/'.length)
         : trimmedModel;
+    final trimmedFallback = fallbackModel.trim();
+    final normalizedFallback = trimmedFallback.startsWith('models/')
+        ? trimmedFallback.substring('models/'.length)
+        : trimmedFallback;
     final normalizedLevel = thinkingLevel.trim().isEmpty
         ? GeminiSecrets.defaultThinkingLevel
         : thinkingLevel.trim().toUpperCase();
@@ -219,6 +224,8 @@ class FirestoreService {
     await _secretsRef.set(<String, dynamic>{
       'gemini_api_key': normalizedKey,
       'gemini_model': normalizedModel,
+      'gemini_fallback_model':
+          normalizedFallback == normalizedModel ? '' : normalizedFallback,
       'gemini_thinking_level': normalizedLevel,
     }, SetOptions(merge: true));
   }

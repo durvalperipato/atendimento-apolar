@@ -48,6 +48,7 @@ class GeminiConfigDialog extends StatefulWidget {
 class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
   late final TextEditingController _apiKeyController;
   late final TextEditingController _manualModelController;
+  late final TextEditingController _manualFallbackModelController;
 
   bool _obscureApiKey = true;
   bool _useManualModel = false;
@@ -56,6 +57,7 @@ class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
 
   List<GeminiModelInfo> _availableModels = const <GeminiModelInfo>[];
   String? _selectedModelId;
+  String _selectedFallbackModelId = '';
   late String _selectedThinkingLevel;
   String? _errorMessage;
   String? _infoMessage;
@@ -73,7 +75,11 @@ class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
     final secrets = widget.appController.viewState.secrets;
     _apiKeyController = TextEditingController(text: secrets.apiKey);
     _manualModelController = TextEditingController(text: secrets.model);
+    _manualFallbackModelController = TextEditingController(
+      text: secrets.fallbackModel,
+    );
     _selectedModelId = secrets.hasModel ? secrets.model : null;
+    _selectedFallbackModelId = secrets.fallbackModel;
     _selectedThinkingLevel =
         _thinkingOptions.any((o) => o.value == secrets.thinkingLevel)
             ? secrets.thinkingLevel
@@ -84,6 +90,7 @@ class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
   void dispose() {
     _apiKeyController.dispose();
     _manualModelController.dispose();
+    _manualFallbackModelController.dispose();
     super.dispose();
   }
 
@@ -155,6 +162,9 @@ class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
     final model = _useManualModel
         ? _manualModelController.text.trim()
         : (_selectedModelId ?? _manualModelController.text).trim();
+    final fallbackModel = _useManualModel || _availableModels.isEmpty
+        ? _manualFallbackModelController.text.trim()
+        : _selectedFallbackModelId.trim();
 
     if (apiKey.isEmpty) {
       setState(() {
@@ -180,6 +190,7 @@ class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
       await widget.firestoreService.saveGeminiConfig(
         apiKey: apiKey,
         model: model,
+        fallbackModel: fallbackModel,
         thinkingLevel: _selectedThinkingLevel,
       );
       if (!mounted) return;
@@ -374,6 +385,57 @@ class _GeminiConfigDialogState extends State<GeminiConfigDialog> {
                           : 'Informar ID do modelo manualmente',
                     ),
                   ),
+                ),
+              const SizedBox(height: 12),
+              if (_availableModels.isNotEmpty && !_useManualModel)
+                DropdownButtonFormField<String>(
+                  initialValue: _availableModels.any(
+                          (m) => m.id == _selectedFallbackModelId)
+                      ? _selectedFallbackModelId
+                      : '',
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Modelo reserva (fallback em caso de 503)',
+                    helperText:
+                        'Usado automaticamente se o modelo principal falhar por instabilidade (exibe aviso na resposta).',
+                  ),
+                  items: [
+                    const DropdownMenuItem<String>(
+                      value: '',
+                      child: Text('Nenhum (desativado)'),
+                    ),
+                    ..._availableModels.map((model) {
+                      return DropdownMenuItem<String>(
+                        value: model.id,
+                        child: Text(
+                          model.label,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }),
+                  ],
+                  onChanged: _isSaving
+                      ? null
+                      : (value) {
+                          setState(() {
+                            _selectedFallbackModelId = value ?? '';
+                            _manualFallbackModelController.text =
+                                _selectedFallbackModelId;
+                          });
+                        },
+                )
+              else
+                TextField(
+                  controller: _manualFallbackModelController,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Modelo reserva (opcional — fallback em 503)',
+                    hintText: 'Ex.: gemini-3.5-flash-lite (deixe vazio para desativar)',
+                    helperText:
+                        'Usado automaticamente se o modelo principal estiver instável.',
+                  ),
+                  onChanged: (value) =>
+                      _selectedFallbackModelId = value.trim(),
                 ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(

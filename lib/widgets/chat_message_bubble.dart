@@ -139,6 +139,7 @@ class _ModelMessageBubble extends StatelessWidget {
     final trimmed = message.text.trim();
     final isStopAlert = trimmed.startsWith('🛑');
     final isWarningAlert = !isStopAlert && trimmed.contains('⚠️');
+    final isNonSpeech = SpeechExtractor.isNonSpeechResponse(message.text);
     final speeches = SpeechExtractor.extract(message.text);
 
     final Color borderColor;
@@ -314,6 +315,40 @@ class _ModelMessageBubble extends StatelessWidget {
                   ),
                 ),
               ),
+              if (message.fallbackModelUsed != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.warningAmber.withValues(alpha: 0.12),
+                    border: Border(
+                      top: BorderSide(
+                        color: AppTheme.warningAmber.withValues(alpha: 0.35),
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        size: 16,
+                        color: AppTheme.warningAmber,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Usando modelo reserva (${message.fallbackModelUsed}) — pode haver imprecisões, revise antes de enviar.',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: AppTheme.warningAmber,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               Divider(
                 height: 1,
                 color: colorScheme.outlineVariant.withValues(alpha: 0.4),
@@ -348,11 +383,12 @@ class _ModelMessageBubble extends StatelessWidget {
                           ),
                         ),
                       ),
-                    OutlinedButton.icon(
-                      onPressed: isBusy ? null : onClientDidNotUnderstand,
-                      icon: const Icon(Icons.help_outline_rounded, size: 16),
-                      label: const Text('Cliente não entendeu'),
-                    ),
+                    if (!isNonSpeech)
+                      OutlinedButton.icon(
+                        onPressed: isBusy ? null : onClientDidNotUnderstand,
+                        icon: const Icon(Icons.help_outline_rounded, size: 16),
+                        label: const Text('Cliente não entendeu'),
+                      ),
                     OutlinedButton.icon(
                       onPressed: onSuggestImprovement,
                       icon: const Icon(

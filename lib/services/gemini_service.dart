@@ -8,6 +8,21 @@ import '../models/gemini_model_info.dart';
 import '../models/manual_update_proposal.dart';
 import '../models/suggestion.dart';
 
+/// Resultado de uma chamada de chat no [GeminiService].
+class GeminiChatResult {
+  const GeminiChatResult({
+    required this.text,
+    this.fallbackModelUsed,
+  });
+
+  /// Texto retornado pelo modelo.
+  final String text;
+
+  /// ID do modelo reserva caso o fallback tenha sido acionado, ou `null` se
+  /// o modelo principal respondeu.
+  final String? fallbackModelUsed;
+}
+
 /// Exceção amigável lançada pelo [GeminiService] em falhas da Gemini API.
 class GeminiServiceException implements Exception {
   const GeminiServiceException(
@@ -99,7 +114,11 @@ class GeminiService {
 
   /// Envia uma mensagem do atendente com o manual completo em `system_instruction`
   /// e o histórico da sessão atual em `contents`.
-  Future<String> sendChatMessage({
+  ///
+  /// Se o modelo principal falhar por instabilidade (`500`/`502`/`503`/`504`,
+  /// `429` ou timeout) e houver [fallbackModel] configurado, tenta
+  /// automaticamente o modelo reserva antes de propagar o erro.
+  Future<GeminiChatResult> sendChatMessage({
     required String apiKey,
     required String model,
     required String systemPrompt,
@@ -107,11 +126,16 @@ class GeminiService {
     required List<ChatMessage> history,
     required String userMessage,
     String thinkingLevel = 'LOW',
+    String? fallbackModel,
     void Function(int attempt, int? statusCode)? onRetry,
+    void Function(String fallbackModelId)? onFallback,
     bool Function()? isCancelled,
   }) async {
     final normalizedKey = _requireApiKey(apiKey);
     final normalizedModel = _requireModel(model);
+    final normalizedFallback = _normalizeOptionalModel(fallbackModel);
+    final canFallback = normalizedFallback.isNotEmpty &&
+        normalizedFallback != normalizedModel;
     final trimmedMessage = userMessage.trim();
     if (trimmedMessage.isEmpty) {
       throw const GeminiServiceException(
@@ -154,39 +178,114 @@ class GeminiService {
       },
     };
 
-    final endpoint =
-        '$_baseUrl/models/${Uri.encodeComponent(normalizedModel)}:generateContent';
     final headers = <String, String>{
       'x-goog-api-key': normalizedKey,
     };
 
     try {
-      final response = await _postWithTransientRetry(
-        endpoint: endpoint,
-        payload: fastPayload,
+      final text = await _callGenerateContent(
+        modelId: normalizedModel,
+        fastPayload: fastPayload,
+        basePayload: basePayload,
         headers: headers,
+        allowRetry: true,
         onRetry: onRetry,
         isCancelled: isCancelled,
       );
-
-      return _extractCandidateText(response.data);
+      return GeminiChatResult(text: text);
     } on NanoHttpError catch (error) {
-      if (_isUnsupportedThinkingConfigError(error)) {
+      final shouldTryFallback = canFallback &&
+          isCancelled?.call() != true &&
+          _isFallbackEligibleError(error);
+
+      if (shouldTryFallback) {
+        onFallback?.call(normalizedFallback);
         try {
-          final fallbackResponse = await _postWithTransientRetry(
-            endpoint: endpoint,
-            payload: basePayload,
+          final fallbackText = await _callGenerateContent(
+            modelId: normalizedFallback,
+            fastPayload: fastPayload,
+            basePayload: basePayload,
             headers: headers,
-            onRetry: onRetry,
+            allowRetry: false,
             isCancelled: isCancelled,
           );
-          return _extractCandidateText(fallbackResponse.data);
+          return GeminiChatResult(
+            text: fallbackText,
+            fallbackModelUsed: normalizedFallback,
+          );
         } on NanoHttpError catch (fallbackError) {
           throw _mapHttpError(fallbackError);
         }
       }
+
       throw _mapHttpError(error);
     }
+  }
+
+  Future<String> _callGenerateContent({
+    required String modelId,
+    required Map<String, dynamic> fastPayload,
+    required Map<String, dynamic> basePayload,
+    required Map<String, String> headers,
+    required bool allowRetry,
+    void Function(int attempt, int? statusCode)? onRetry,
+    bool Function()? isCancelled,
+  }) async {
+    final endpoint =
+        '$_baseUrl/models/${Uri.encodeComponent(modelId)}:generateContent';
+
+    try {
+      final response = allowRetry
+          ? await _postWithTransientRetry(
+              endpoint: endpoint,
+              payload: fastPayload,
+              headers: headers,
+              onRetry: onRetry,
+              isCancelled: isCancelled,
+            )
+          : await httpClient.post<Map<String, dynamic>>(
+              endpoint,
+              data: fastPayload,
+              headers: headers,
+            );
+      return _extractCandidateText(response.data);
+    } on NanoHttpError catch (error) {
+      if (_isUnsupportedThinkingConfigError(error)) {
+        final fallbackResponse = allowRetry
+            ? await _postWithTransientRetry(
+                endpoint: endpoint,
+                payload: basePayload,
+                headers: headers,
+                onRetry: onRetry,
+                isCancelled: isCancelled,
+              )
+            : await httpClient.post<Map<String, dynamic>>(
+                endpoint,
+                data: basePayload,
+                headers: headers,
+              );
+        return _extractCandidateText(fallbackResponse.data);
+      }
+      rethrow;
+    }
+  }
+
+  String _normalizeOptionalModel(String? model) {
+    final trimmed = (model ?? '').trim();
+    if (trimmed.isEmpty) return '';
+    return trimmed.startsWith('models/')
+        ? trimmed.substring('models/'.length)
+        : trimmed;
+  }
+
+  bool _isFallbackEligibleError(NanoHttpError error) {
+    if (error.error is TimeoutException) return true;
+    final code = error.statusCode;
+    return code == 429 ||
+        code == 500 ||
+        code == 502 ||
+        code == 503 ||
+        code == 504;
   }
 
   /// Faz 1 tentativa extra após curto atraso em caso de erro transitório

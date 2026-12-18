@@ -255,7 +255,9 @@ class _SettingsTabState extends State<SettingsTab> {
             : 'Nenhum manual publicado ainda. Suba o arquivo .md inicial.';
 
         final geminiSubtitle = appState.hasGeminiConfig
-            ? 'Modelo ativo: ${appState.secrets.model} • Thinking: ${appState.secrets.thinkingLevel} • API Key configurada'
+            ? 'Modelo ativo: ${appState.secrets.model}'
+                '${appState.secrets.hasFallbackModel ? ' • Reserva: ${appState.secrets.fallbackModel}' : ''}'
+                ' • Thinking: ${appState.secrets.thinkingLevel} • API Key configurada'
             : 'API Key e modelo ainda não configurados.';
 
         return Center(

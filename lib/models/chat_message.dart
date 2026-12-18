@@ -19,6 +19,7 @@ class ChatMessage extends NanoEquatable {
     required this.text,
     required this.timestamp,
     this.sourceQuestion,
+    this.fallbackModelUsed,
   });
 
   /// Identificador único local da mensagem na sessão atual.
@@ -35,6 +36,9 @@ class ChatMessage extends NanoEquatable {
 
   /// Pergunta do atendente que originou esta resposta (usado ao sugerir melhoria).
   final String? sourceQuestion;
+
+  /// Identificador do modelo reserva quando a resposta veio via fallback.
+  final String? fallbackModelUsed;
 
   /// Indica se a mensagem foi enviada pelo atendente.
   bool get isUser => role == ChatRole.user;
@@ -59,6 +63,7 @@ class ChatMessage extends NanoEquatable {
     String? text,
     DateTime? timestamp,
     String? sourceQuestion,
+    String? fallbackModelUsed,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -66,9 +71,17 @@ class ChatMessage extends NanoEquatable {
       text: text ?? this.text,
       timestamp: timestamp ?? this.timestamp,
       sourceQuestion: sourceQuestion ?? this.sourceQuestion,
+      fallbackModelUsed: fallbackModelUsed ?? this.fallbackModelUsed,
     );
   }
 
   @override
-  List<Object?> get props => [id, role, text, timestamp, sourceQuestion];
+  List<Object?> get props => [
+    id,
+    role,
+    text,
+    timestamp,
+    sourceQuestion,
+    fallbackModelUsed,
+  ];
 }
