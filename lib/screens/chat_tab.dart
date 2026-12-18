@@ -16,13 +16,13 @@ class ChatTab extends StatefulWidget {
     required this.appController,
     required this.chatController,
     required this.firestoreService,
-    required this.onGoToReviews,
+    required this.onGoToSettings,
   });
 
   final AppController appController;
   final ChatController chatController;
   final FirestoreService firestoreService;
-  final VoidCallback onGoToReviews;
+  final VoidCallback onGoToSettings;
 
   @override
   State<ChatTab> createState() => _ChatTabState();
@@ -137,7 +137,7 @@ class _ChatTabState extends State<ChatTab> {
             hasManual: appState.hasManual,
             hasGeminiConfig: appState.hasGeminiConfig,
             canAccessReviews: appState.canAccessReviews,
-            onGoToReviews: widget.onGoToReviews,
+            onGoToSettings: widget.onGoToSettings,
           );
         }
 
@@ -208,13 +208,13 @@ class _SetupPendingCard extends StatelessWidget {
     required this.hasManual,
     required this.hasGeminiConfig,
     required this.canAccessReviews,
-    required this.onGoToReviews,
+    required this.onGoToSettings,
   });
 
   final bool hasManual;
   final bool hasGeminiConfig;
   final bool canAccessReviews;
-  final VoidCallback onGoToReviews;
+  final VoidCallback onGoToSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -281,14 +281,14 @@ class _SetupPendingCard extends StatelessWidget {
                     done: hasManual,
                     title: 'Manual oficial (.md) publicado',
                     subtitle:
-                        'Importado em UTF-8 pela aba Revisões (gera a versão v1).',
+                        'Importado em UTF-8 pela aba Configurações (gera a versão v1).',
                   ),
                   if (canAccessReviews) ...[
                     const SizedBox(height: 24),
                     FilledButton.icon(
-                      onPressed: onGoToReviews,
-                      icon: const Icon(Icons.arrow_forward_rounded),
-                      label: const Text('Ir para a aba Revisões e configurar'),
+                      onPressed: onGoToSettings,
+                      icon: const Icon(Icons.settings_outlined),
+                      label: const Text('Ir para Configurações'),
                     ),
                   ],
                 ],

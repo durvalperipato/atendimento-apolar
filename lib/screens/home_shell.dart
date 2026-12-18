@@ -8,6 +8,7 @@ import '../services/gemini_service.dart';
 import '../theme/app_theme.dart';
 import 'chat_tab.dart';
 import 'reviews_tab.dart';
+import 'settings_tab.dart';
 
 /// Estrutura principal autenticada com cabeçalho fixo e abas Atendimento | Revisões.
 class HomeShell extends StatefulWidget {
@@ -48,7 +49,7 @@ class _HomeShellState extends State<HomeShell> {
         final canReview = appState.canAccessReviews;
         final activeIndex = canReview ? _selectedTabIndex : 0;
         final pendingCount = appState.pendingSuggestionsCount;
-        final isCompact = MediaQuery.sizeOf(context).width < 780;
+        final isCompact = MediaQuery.sizeOf(context).width < 920;
 
         return Scaffold(
           appBar: AppBar(
@@ -155,6 +156,13 @@ class _HomeShellState extends State<HomeShell> {
                       badgeCount: pendingCount,
                       onTap: () => _selectTab(1),
                     ),
+                    const SizedBox(width: 8),
+                    _HeaderTabButton(
+                      label: 'Configurações',
+                      icon: Icons.settings_outlined,
+                      selected: activeIndex == 2,
+                      onTap: () => _selectTab(2),
+                    ),
                   ],
                 ],
               ],
@@ -222,6 +230,11 @@ class _HomeShellState extends State<HomeShell> {
                       ),
                       label: 'Revisões',
                     ),
+                    const NavigationDestination(
+                      icon: Icon(Icons.settings_outlined),
+                      selectedIcon: Icon(Icons.settings_rounded),
+                      label: 'Configurações',
+                    ),
                   ],
                 )
               : null,
@@ -232,12 +245,18 @@ class _HomeShellState extends State<HomeShell> {
                 appController: widget.appController,
                 chatController: widget.chatController,
                 firestoreService: widget.firestoreService,
-                onGoToReviews: () {
-                  if (canReview) _selectTab(1);
+                onGoToSettings: () {
+                  if (canReview) _selectTab(2);
                 },
               ),
               if (canReview)
                 ReviewsTab(
+                  appController: widget.appController,
+                  geminiService: widget.geminiService,
+                  firestoreService: widget.firestoreService,
+                ),
+              if (canReview)
+                SettingsTab(
                   appController: widget.appController,
                   geminiService: widget.geminiService,
                   firestoreService: widget.firestoreService,

@@ -182,6 +182,27 @@ class FirestoreService {
     }, SetOptions(merge: true));
   }
 
+  /// Atualiza o `system_prompt` (Instruções do Copiloto) em `config/manual_atual`
+  /// em tempo real, preservando `conteudo_md` e `versao`.
+  Future<void> saveSystemPrompt({
+    required String systemPrompt,
+    required String userEmail,
+  }) async {
+    final trimmedPrompt = systemPrompt.trim();
+    if (trimmedPrompt.isEmpty) {
+      throw const FirestoreServiceException(
+        'As instruções do Copiloto não podem ficar vazias.',
+      );
+    }
+    final normalizedEmail = _requireEmail(userEmail);
+
+    await _manualAtualRef.set(<String, dynamic>{
+      'system_prompt': trimmedPrompt,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedBy': normalizedEmail,
+    }, SetOptions(merge: true));
+  }
+
   /// Cria uma nova sugestão pendente na coleção `sugestoes`.
   Future<String> createSuggestion({
     required SuggestionCategory categoria,

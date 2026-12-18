@@ -128,12 +128,15 @@ class ChatController extends NanoController<ChatViewState> {
     );
 
     final manual = appState.manual!;
+    final effectivePrompt = manual.systemPrompt.trim().isNotEmpty
+        ? manual.systemPrompt
+        : DEFAULT_SYSTEM_PROMPT;
 
     try {
       final replyText = await geminiService.sendChatMessage(
         apiKey: appState.secrets.apiKey,
         model: appState.secrets.model,
-        systemPrompt: DEFAULT_SYSTEM_PROMPT,
+        systemPrompt: effectivePrompt,
         manualMd: manual.conteudoMd,
         history: historyBeforeSend,
         userMessage: trimmed,
