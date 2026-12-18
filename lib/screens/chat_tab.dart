@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -157,11 +159,13 @@ class _ChatTabState extends State<ChatTab> {
                   : ListView.separated(
                       controller: _scrollController,
                       padding: EdgeInsets.symmetric(
-                        horizontal:
-                            MediaQuery.sizeOf(context).width < 600 ? 12 : 20,
+                        horizontal: MediaQuery.sizeOf(context).width < 600
+                            ? 12
+                            : 20,
                         vertical: 16,
                       ),
-                      itemCount: chatState.messages.length +
+                      itemCount:
+                          chatState.messages.length +
                           (chatState.isSending ? 1 : 0),
                       separatorBuilder: (_, _) => const SizedBox(height: 16),
                       itemBuilder: (context, index) {
@@ -178,6 +182,15 @@ class _ChatTabState extends State<ChatTab> {
                               .sendClientDidNotUnderstand(),
                           onSuggestImprovement: () =>
                               _openSuggestDialog(message),
+                          onSpeechCopied: () {
+                            final email = appState.userEmail;
+                            if (email == null || email.trim().isEmpty) return;
+                            unawaited(
+                              widget.firestoreService
+                                  .recordUsageEvent(userEmail: email, copies: 1)
+                                  .catchError((_) {}),
+                            );
+                          },
                         );
                       },
                     ),
@@ -186,8 +199,8 @@ class _ChatTabState extends State<ChatTab> {
               _InlineBanner(
                 message: chatState.errorMessage!,
                 onDismiss: widget.chatController.clearError,
-                onRetry: chatState.lastFailedMessage != null &&
-                        !chatState.isSending
+                onRetry:
+                    chatState.lastFailedMessage != null && !chatState.isSending
                     ? widget.chatController.retryLastMessage
                     : null,
               ),
@@ -282,8 +295,7 @@ class _SetupPendingCard extends StatelessWidget {
                   _SetupChecklistRow(
                     done: hasManual,
                     title: 'Manual oficial (.md) publicado',
-                    subtitle:
-                        'Importado em UTF-8 pela aba Configurações (gera a versão v1).',
+                    subtitle: 'Importado em UTF-8 pela aba Configurações (gera a versão v1).',
                   ),
                   if (canAccessReviews) ...[
                     const SizedBox(height: 24),
@@ -353,10 +365,7 @@ class _SetupChecklistRow extends StatelessWidget {
 }
 
 class _EmptyChatState extends StatelessWidget {
-  const _EmptyChatState({
-    required this.manualVersion,
-    required this.modelId,
-  });
+  const _EmptyChatState({required this.manualVersion, required this.modelId});
 
   final String manualVersion;
   final String modelId;
@@ -652,4 +661,3 @@ class _ChatComposer extends StatelessWidget {
     );
   }
 }
-

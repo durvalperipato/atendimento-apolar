@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../constants/default_prompt.dart';
 import '../controllers/app_controller.dart';
+import '../models/usage_metrics.dart';
 import '../services/firestore_service.dart';
 import '../services/gemini_service.dart';
 import '../theme/app_theme.dart';
@@ -497,11 +498,224 @@ class _SettingsTabState extends State<SettingsTab> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 16),
+
+                // 4. Uso do Copiloto (contadores em tempo real)
+                _UsageMetricsCard(
+                  firestoreService: widget.firestoreService,
+                  dateFormat: _dateFormat,
+                  isCompact: isCompact,
+                ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _UsageMetricsCard extends StatelessWidget {
+  const _UsageMetricsCard({
+    required this.firestoreService,
+    required this.dateFormat,
+    required this.isCompact,
+  });
+
+  final FirestoreService firestoreService;
+  final DateFormat dateFormat;
+  final bool isCompact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(isCompact ? 16 : 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.bar_chart_rounded,
+                  size: 20,
+                  color: colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Uso do Copiloto (tempo real)',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Apenas contadores agregados por usuário (nenhum conteúdo de conversa é gravado).',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 14),
+            StreamBuilder<List<UsageMetrics>>(
+              stream: firestoreService.watchUsageMetrics(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  );
+                }
+
+                final items = snapshot.data ?? const <UsageMetrics>[];
+                if (items.isEmpty) {
+                  return Text(
+                    'Nenhum atendimento registrado ainda.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  );
+                }
+
+                return Column(
+                  children: [
+                    for (var i = 0; i < items.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 18,
+                          color: colorScheme.outlineVariant
+                              .withValues(alpha: 0.4),
+                        ),
+                      _UsageUserRow(
+                        metrics: items[i],
+                        dateFormat: dateFormat,
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _UsageUserRow extends StatelessWidget {
+  const _UsageUserRow({
+    required this.metrics,
+    required this.dateFormat,
+  });
+
+  final UsageMetrics metrics;
+  final DateFormat dateFormat;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final lastActive = metrics.lastActiveAt != null
+        ? dateFormat.format(metrics.lastActiveAt!)
+        : '—';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              metrics.email,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              'Último uso: $lastActive',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _MetricPill(
+              label: 'Perguntas',
+              value: metrics.totalQuestions,
+              color: colorScheme.primary,
+            ),
+            _MetricPill(
+              label: 'Copiados',
+              value: metrics.totalCopies,
+              color: AppTheme.successGreen,
+            ),
+            _MetricPill(
+              label: 'Não entendeu',
+              value: metrics.totalNotUnderstood,
+              color: AppTheme.warningAmber,
+            ),
+            _MetricPill(
+              label: 'Novos atend.',
+              value: metrics.totalNewSessions,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _MetricPill extends StatelessWidget {
+  const _MetricPill({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final int value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.32)),
+      ),
+      child: Text(
+        '$label: $value',
+        style: theme.textTheme.labelSmall?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
     );
   }
 }

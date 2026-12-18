@@ -23,12 +23,14 @@ class ChatMessageBubble extends StatelessWidget {
     required this.isBusy,
     required this.onClientDidNotUnderstand,
     required this.onSuggestImprovement,
+    this.onSpeechCopied,
   });
 
   final ChatMessage message;
   final bool isBusy;
   final VoidCallback onClientDidNotUnderstand;
   final VoidCallback onSuggestImprovement;
+  final VoidCallback? onSpeechCopied;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +42,7 @@ class ChatMessageBubble extends StatelessWidget {
       isBusy: isBusy,
       onClientDidNotUnderstand: onClientDidNotUnderstand,
       onSuggestImprovement: onSuggestImprovement,
+      onSpeechCopied: onSpeechCopied,
     );
   }
 }
@@ -120,12 +123,14 @@ class _ModelMessageBubble extends StatelessWidget {
     required this.isBusy,
     required this.onClientDidNotUnderstand,
     required this.onSuggestImprovement,
+    this.onSpeechCopied,
   });
 
   final ChatMessage message;
   final bool isBusy;
   final VoidCallback onClientDidNotUnderstand;
   final VoidCallback onSuggestImprovement;
+  final VoidCallback? onSpeechCopied;
 
   @override
   Widget build(BuildContext context) {
@@ -264,8 +269,9 @@ class _ModelMessageBubble extends StatelessWidget {
                     horizontalRuleDecoration: BoxDecoration(
                       border: Border(
                         top: BorderSide(
-                          color: colorScheme.outlineVariant
-                              .withValues(alpha: 0.5),
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.5,
+                          ),
                         ),
                       ),
                     ),
@@ -286,17 +292,16 @@ class _ModelMessageBubble extends StatelessWidget {
                       color: colorScheme.surfaceContainer,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.45,
+                        ),
                       ),
                     ),
                     blockquoteDecoration: BoxDecoration(
                       color: colorScheme.surfaceContainer,
                       borderRadius: BorderRadius.circular(8),
                       border: Border(
-                        left: BorderSide(
-                          color: colorScheme.primary,
-                          width: 3,
-                        ),
+                        left: BorderSide(color: colorScheme.primary, width: 3),
                       ),
                     ),
                     tableBody: theme.textTheme.bodySmall?.copyWith(
@@ -324,7 +329,8 @@ class _ModelMessageBubble extends StatelessWidget {
                   children: [
                     for (var i = 0; i < speeches.length; i++)
                       Tooltip(
-                        message: speeches[i].scenarioTitle ??
+                        message:
+                            speeches[i].scenarioTitle ??
                             'Copiar texto pronto para enviar ao cliente',
                         child: FilledButton.tonalIcon(
                           onPressed: () => _copySpeech(
@@ -349,7 +355,10 @@ class _ModelMessageBubble extends StatelessWidget {
                     ),
                     OutlinedButton.icon(
                       onPressed: onSuggestImprovement,
-                      icon: const Icon(Icons.lightbulb_outline_rounded, size: 16),
+                      icon: const Icon(
+                        Icons.lightbulb_outline_rounded,
+                        size: 16,
+                      ),
                       label: const Text('Sugerir melhoria'),
                     ),
                   ],
@@ -427,6 +436,7 @@ class _ModelMessageBubble extends StatelessWidget {
     required bool multiple,
   }) async {
     await Clipboard.setData(ClipboardData(text: speech.text));
+    onSpeechCopied?.call();
     if (!context.mounted) return;
     final label = multiple && speech.scenarioTitle != null
         ? 'Texto para o cliente copiado (${speech.scenarioTitle})!'
@@ -434,10 +444,7 @@ class _ModelMessageBubble extends StatelessWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(label),
-          duration: const Duration(seconds: 2),
-        ),
+        SnackBar(content: Text(label), duration: const Duration(seconds: 2)),
       );
   }
 
@@ -445,10 +452,7 @@ class _ModelMessageBubble extends StatelessWidget {
     if (href == null || href.trim().isEmpty) return;
     final uri = Uri.tryParse(href.trim());
     if (uri == null) return;
-    final launched = await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-    );
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

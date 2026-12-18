@@ -4,6 +4,7 @@ import '../constants/default_prompt.dart';
 import '../models/gemini_secrets.dart';
 import '../models/manual_doc.dart';
 import '../models/suggestion.dart';
+import '../models/usage_metrics.dart';
 
 /// Exceção de domínio lançada pelo [FirestoreService] em validações ou conflitos
 /// transacionais no Cloud Firestore.
@@ -52,6 +53,9 @@ class FirestoreService {
   CollectionReference<Map<String, dynamic>> get _sugestoesRef =>
       _firestore.collection('sugestoes');
 
+  CollectionReference<Map<String, dynamic>> get _usoRef =>
+      _firestore.collection('uso');
+
   /// Stream em tempo real do documento `config/manual_atual`.
   Stream<ManualDoc?> watchManualAtual() {
     return _manualAtualRef.snapshots().map(
@@ -78,6 +82,43 @@ class FirestoreService {
             snapshot.docs.map(Suggestion.fromFirestore),
           ),
         );
+  }
+
+  /// Stream em tempo real dos contadores de uso por usuário (`uso/{email}`).
+  Stream<List<UsageMetrics>> watchUsageMetrics() {
+    return _usoRef
+        .orderBy('lastActiveAt', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) => List<UsageMetrics>.unmodifiable(
+            snapshot.docs.map(UsageMetrics.fromFirestore),
+          ),
+        );
+  }
+
+  /// Incrementa contadores enxutos de uso em `uso/{userEmail}` (sem salvar
+  /// conteúdo de conversas).
+  Future<void> recordUsageEvent({
+    required String userEmail,
+    int questions = 0,
+    int copies = 0,
+    int notUnderstood = 0,
+    int newSessions = 0,
+  }) async {
+    final normalizedEmail = userEmail.trim();
+    if (normalizedEmail.isEmpty) return;
+
+    final payload = <String, dynamic>{
+      'lastActiveAt': FieldValue.serverTimestamp(),
+      if (questions > 0) 'totalQuestions': FieldValue.increment(questions),
+      if (copies > 0) 'totalCopies': FieldValue.increment(copies),
+      if (notUnderstood > 0)
+        'totalNotUnderstood': FieldValue.increment(notUnderstood),
+      if (newSessions > 0)
+        'totalNewSessions': FieldValue.increment(newSessions),
+    };
+
+    await _usoRef.doc(normalizedEmail).set(payload, SetOptions(merge: true));
   }
 
   /// Importa ou substitui diretamente o manual oficial em transação.

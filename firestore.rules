@@ -41,6 +41,13 @@ service cloud.firestore {
         && resource.data.status == 'pendente'
         && resource.data.createdBy == request.auth.token.email;
     }
+
+    // Contadores enxutos de uso por usuário (sem texto de conversas)
+    match /uso/{userEmail} {
+      allow read: if isAllowedUser();
+      allow write: if isAllowedUser()
+        && userEmail == request.auth.token.email;
+    }
   }
 }
 

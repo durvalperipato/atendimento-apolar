@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:nano_core/nano_core.dart';
 
 import '../constants/default_prompt.dart';
@@ -201,6 +203,8 @@ class ChatController extends NanoController<ChatViewState> {
           clearLastFailed: true,
         ),
       );
+
+      _recordUsage(questions: 1);
     } on GeminiServiceException catch (error) {
       if (isDisposed ||
           activeSessionId != _sessionId ||
@@ -270,6 +274,7 @@ class ChatController extends NanoController<ChatViewState> {
   /// Aciona a Regra 8 do prompt pedindo uma nova versão ainda mais simples
   /// apenas do bloco `*2. Falar / Enviar ao cliente:*`.
   Future<void> sendClientDidNotUnderstand({String? specificPart}) {
+    _recordUsage(notUnderstood: 1);
     final trimmedPart = specificPart?.trim();
     final prompt = (trimmedPart != null && trimmedPart.isNotEmpty)
         ? 'O cliente não entendeu a seguinte parte: $trimmedPart'
@@ -279,11 +284,33 @@ class ChatController extends NanoController<ChatViewState> {
 
   /// Limpa a conversa atual em memória para iniciar um novo atendimento.
   void resetSession() {
+    if (viewState.hasMessages) {
+      _recordUsage(newSessions: 1);
+    }
     _sessionId++;
     _activeRequestId++;
     _historyBeforeActiveRequest = null;
     _inFlightMessageText = null;
     emitLoaded(const ChatViewState());
+  }
+
+  void _recordUsage({
+    int questions = 0,
+    int notUnderstood = 0,
+    int newSessions = 0,
+  }) {
+    final email = appController.viewState.userEmail;
+    if (email == null || email.trim().isEmpty) return;
+    unawaited(
+      appController.firestoreService
+          .recordUsageEvent(
+            userEmail: email,
+            questions: questions,
+            notUnderstood: notUnderstood,
+            newSessions: newSessions,
+          )
+          .catchError((_) {}),
+    );
   }
 
   /// Limpa o erro exibido na aba de atendimento.
